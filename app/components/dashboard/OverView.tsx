@@ -20,8 +20,8 @@ export default function OverView() {
   const { data, isLoading, refetch } = GetPays({
     filters: {
       AND: [
-        { field: 'created_at', op: '>=', value: range.from },
-        { field: 'created_at', op: '<=', value: range.to },
+        { field: 'check_in', op: '>=', value: range.from },
+        { field: 'check_in', op: '<=', value: range.to },
       ],
     },
   });
@@ -32,8 +32,8 @@ export default function OverView() {
   } = GetExpensesStats({
     filters: {
       AND: [
-        { field: 'created_at', op: '>=', value: range.from },
-        { field: 'created_at', op: '<=', value: range.to },
+        { field: 'expense_date', op: '>=', value: range.from },
+        { field: 'expense_date', op: '<=', value: range.to },
       ],
     },
   });

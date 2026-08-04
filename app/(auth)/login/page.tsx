@@ -162,7 +162,7 @@ function LoginForm() {
               </div>
 
               {/* Submit */}
-              <button type="submit" className="btn btn-primary w-100 fw-bold" disabled={loading}>
+              <button type="submit" className="btn background-primary w-100 fw-bold" disabled={loading}>
                 {loading ? (
                   <span className="spinner-border spinner-border-sm" role="status" />
                 ) : (

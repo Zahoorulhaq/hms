@@ -366,7 +366,7 @@ export default function BookingsPage() {
     page,
     limit,
     filters: buildFilter(),
-    sort: { created_at: 'desc' },
+    sort: { check_in: 'desc' },
   });
 
   const bookings: Booking[] = data?.data ?? [];
