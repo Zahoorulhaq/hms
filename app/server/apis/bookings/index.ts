@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { GET_REQUEST, POST_REQUEST } from '@/server/https';
 import { BOOKINGS } from '@/server/endpoints';
+import { rangeStart, rangeEnd } from '@/utils/dateRange';
 
 export const GetPays = ({ filters, sort }: { filters: any, sort?:any }) => {
   // Only send filter — no select, no group, no include
@@ -49,7 +50,9 @@ export const BookingChart = (year: number = new Date().getFullYear()) => {
     const params = {
   filter: JSON.stringify({
     AND: [
-      { field: 'created_at', op: 'year', value: year }, // current year
+      // whole selected year by check-in date (1 Jan 00:00 → 31 Dec 23:59:59.999)
+      { field: 'check_in', op: '>=', value: rangeStart(new Date(year, 0, 1)) },
+      { field: 'check_in', op: '<=', value: rangeEnd(new Date(year, 11, 31)) },
     ]
   }),
   

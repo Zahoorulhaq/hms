@@ -11,6 +11,7 @@ import DateRangeFilter from './DateRangeFilter';
 import { GetPays } from '@/server/apis/bookings';
 import { GetExpensesStats } from '@/server/apis/expenses';
 import Link from 'next/link';
+import { rangeStart, rangeEnd } from '@/utils/dateRange';
 
 export default function OverView() {
   const [range, setRange] = useState<DateRange>({
@@ -20,8 +21,8 @@ export default function OverView() {
   const { data, isLoading, refetch } = GetPays({
     filters: {
       AND: [
-        { field: 'check_in', op: '>=', value: range.from },
-        { field: 'check_in', op: '<=', value: range.to },
+        { field: 'check_in', op: '>=', value: rangeStart(range.from) },
+        { field: 'check_in', op: '<=', value: rangeEnd(range.to) },
       ],
     },
   });
@@ -32,8 +33,8 @@ export default function OverView() {
   } = GetExpensesStats({
     filters: {
       AND: [
-        { field: 'expense_date', op: '>=', value: range.from },
-        { field: 'expense_date', op: '<=', value: range.to },
+        { field: 'expense_date', op: '>=', value: rangeStart(range.from) },
+        { field: 'expense_date', op: '<=', value: rangeEnd(range.to) },
       ],
     },
   });

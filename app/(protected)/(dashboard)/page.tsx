@@ -48,7 +48,7 @@ export default function DashboardPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '1fr 320px',
+              gridTemplateColumns: '1fr', // full width for now (side panel removed)
               gap: 16,
               alignItems: 'start',
             }}>

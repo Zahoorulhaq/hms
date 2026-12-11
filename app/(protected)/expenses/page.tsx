@@ -9,12 +9,13 @@ import { useMutation } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { GET_REQUEST, POST_REQUEST } from '@/server/https';
 import { EXPENSES } from '@/server/endpoints';
+import { rangeStart, rangeEnd } from '@/utils/dateRange';
 import AppTable from '@/components/ui/AppTable';
 import Pagination from '@/components/ui/Pagination';
 import FilterPanel from '@/components/ui/FiltersPanel';
 import { FilterSelect, FilterAmountRange, FilterDateRange } from '@/components/ui/FilterFields';
 import type { PaginationMeta } from '@/components/ui/Pagination';
-import { MdClose, MdEdit } from 'react-icons/md';
+import { MdClose, MdContentCopy, MdEdit } from 'react-icons/md';
 import Drawer from '@/components/ui/drawer/Drawer';
 import DrawerFooter from '@/components/ui/drawer/DrawerFooter';
 
@@ -73,6 +74,21 @@ const CATEGORIES = [
 
 const PAYMENT_METHODS = ['cash', 'card', 'bank_transfer', 'online'];
 
+// 'yyyy-MM-dd' part of an API date, for <input type="date">
+function toDateInput(value: string | null | undefined): string {
+  if (!value) return '';
+  return value.split('T')[0].split(' ')[0];
+}
+
+// 'yyyy-MM-dd' of the day after the given 'yyyy-MM-dd' (used as the date input's min)
+function nextDay(date: string): string | undefined {
+  if (!date) return undefined;
+  const [y, m, d] = date.split('-').map(Number);
+  const next = new Date(y, m - 1, d + 1);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
+}
+
 function fmt(d: string) {
   return new Date(d).toLocaleDateString('en-PK', {
     day: '2-digit',
@@ -82,7 +98,7 @@ function fmt(d: string) {
 }
 
 // ── Columns ───────────────────────────────────────────────────────
-const COLUMNS: ColumnDef<Expense, any>[] = [
+const getColumns = (onDuplicate: (e: Expense) => void): ColumnDef<Expense, any>[] => [
   {
     accessorKey: 'ref',
     header: 'Ref',
@@ -161,18 +177,33 @@ const COLUMNS: ColumnDef<Expense, any>[] = [
     id: 'actions',
     header: 'Actions',
     enableSorting: false,
-    cell: () => (
-      <button
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          color: 'var(--text-muted)',
-          lineHeight: 1,
-          padding: 0,
-        }}>
-        <MdEdit size={17} />
-      </button>
+    cell: (i) => (
+      <div className="d-flex align-items-center gap-2">
+        <button
+          style={{
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            color: 'var(--text-muted)',
+            lineHeight: 1,
+            padding: 0,
+          }}>
+          <MdEdit size={17} />
+        </button>
+        <button
+          title="Duplicate"
+          onClick={() => onDuplicate(i.row.original)}
+          style={{
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            color: 'var(--text-muted)',
+            lineHeight: 1,
+            padding: 0,
+          }}>
+          <MdContentCopy size={16} />
+        </button>
+      </div>
     ),
   },
 ];
@@ -216,6 +247,8 @@ export default function ExpensesPage() {
   const [limit, setLimit] = useState(15);
   const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Expense being duplicated (null = plain "New Expense")
+  const [duplicateFrom, setDuplicateFrom] = useState<Expense | null>(null);
   const [filters, setFilters] = useState<ExpenseFilters>(DEFAULT_FILTERS);
 
   const activeCount = useMemo(
@@ -234,13 +267,13 @@ export default function ExpensesPage() {
       conditions.push({
         field: 'created_at',
         op: '>=',
-        value: format(filters.date_from, 'yyyy-MM-dd'),
+        value: rangeStart(filters.date_from),
       });
     if (filters.date_to)
       conditions.push({
         field: 'created_at',
         op: '<=',
-        value: format(filters.date_to, 'yyyy-MM-dd'),
+        value: rangeEnd(filters.date_to),
       });
     if (filters.amount_min)
       conditions.push({ field: 'amount', op: '>=', value: Number(filters.amount_min) });
@@ -292,6 +325,38 @@ export default function ExpensesPage() {
   const quantity = watch('quantity') || 1;
   const total = Number(unitAmount) * Number(quantity);
 
+  const originalDate = toDateInput(duplicateFrom?.expense_date);
+
+  const openNew = () => {
+    setDuplicateFrom(null);
+    reset();
+    setDrawerOpen(true);
+  };
+
+  const openDuplicate = useCallback(
+    (e: Expense) => {
+      setDuplicateFrom(e);
+      reset({
+        title: e.title,
+        category: e.category,
+        unit_amount: Number(e.unit_amount),
+        quantity: Number(e.quantity),
+        expense_date: toDateInput(e.expense_date),
+        payment_method: e.payment_method,
+        notes: e.notes ?? '',
+      });
+      setDrawerOpen(true);
+    },
+    [reset]
+  );
+
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    setDuplicateFrom(null);
+  };
+
+  const columns = useMemo(() => getColumns(openDuplicate), [openDuplicate]);
+
   const mutation = useMutation({
     mutationFn: async (data: ExpenseForm) => {
       const { data: res }: any = await POST_REQUEST(EXPENSES.INDEX, {
@@ -302,7 +367,7 @@ export default function ExpensesPage() {
     },
     onSuccess: () => {
       reset();
-      setDrawerOpen(false);
+      closeDrawer();
       qc.invalidateQueries({ queryKey: ['expenses'] });
     },
   });
@@ -323,7 +388,7 @@ export default function ExpensesPage() {
           <button
             className="btn btn-sm f-12-600 px-3 py-2"
             style={{ background: 'var(--primary)', color: '#fff', borderRadius: 8 }}
-            onClick={() => setDrawerOpen(true)}>
+            onClick={openNew}>
             + New Expense
           </button>
         </div>
@@ -404,7 +469,7 @@ export default function ExpensesPage() {
           style={{ overflow: 'hidden' }}>
           <AppTable<Expense>
             data={expenses}
-            columns={COLUMNS}
+            columns={columns}
             loading={isLoading}
             emptyText="No expenses found."
             stickyFirst
@@ -430,13 +495,13 @@ export default function ExpensesPage() {
       {drawerOpen && (
         <Drawer
           open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          title="New Expense"
-          subtitle="Record a new expense"
+          onClose={closeDrawer}
+          title={duplicateFrom ? `Duplicate Expense — ${duplicateFrom.title}` : 'New Expense'}
+          subtitle={duplicateFrom ? 'Creates a new expense from this one' : 'Record a new expense'}
           width="clamp(320px, 40vw, 520px)"
           footer={
             <DrawerFooter
-              onCancel={() => setDrawerOpen(false)}
+              onCancel={closeDrawer}
               formId="expense-form"
               submitLabel={mutation.isPending ? 'Saving…' : 'Save Expense'}
               loading={mutation.isPending}
@@ -473,7 +538,15 @@ export default function ExpensesPage() {
                   <input
                     type="date"
                     className="form-control form-control"
-                    {...register('expense_date', { required: 'Required' })}
+                    min={duplicateFrom ? nextDay(originalDate) : undefined}
+                    {...register('expense_date', {
+                      required: 'Required',
+                      validate: (v) =>
+                        !duplicateFrom ||
+                        !originalDate ||
+                        v > originalDate ||
+                        `Must be after the original date (${originalDate})`,
+                    })}
                   />
                 </Field>
               </div>

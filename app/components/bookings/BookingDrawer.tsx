@@ -112,6 +112,17 @@ interface Props {
   onClose: () => void;
   onSuccess: () => void;
   booking: Booking | null;
+  // 'duplicate' prefills the form from `booking` but creates a new record
+  mode?: 'edit' | 'duplicate';
+}
+
+// 'yyyy-MM-dd' of the day after the given 'yyyy-MM-dd' (used as the date input's min)
+function nextDay(date: string): string | undefined {
+  if (!date) return undefined;
+  const [y, m, d] = date.split('-').map(Number);
+  const next = new Date(y, m - 1, d + 1);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
 }
 
 function Section({ title }: { title: string }) {
@@ -145,7 +156,7 @@ function Field({
   );
 }
 
-export default function BookingDrawer({ open, onClose, onSuccess, booking }: Props) {
+export default function BookingDrawer({ open, onClose, onSuccess, booking, mode = 'edit' }: Props) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const [roomQuery, setRoomQuery] = useState('');
   const [debouncedRoomQuery, setDebouncedRoomQuery] = useState(roomQuery);
@@ -329,14 +340,22 @@ export default function BookingDrawer({ open, onClose, onSuccess, booking }: Pro
       });
     }
   }, [booking, open, reset]);
-  const isEdit = !!booking;
+  const isDuplicate = !!booking && mode === 'duplicate';
+  const isEdit = !!booking && !isDuplicate;
+  const originalCheckIn = isDuplicate ? toDateInput(booking?.check_in) : '';
   if (!open) return null;
 
   return (
     <Drawer
       open={open}
       onClose={onClose}
-      title={isEdit ? `Edit Booking — ${booking?.guest_name}` : 'New Booking'}
+      title={
+        isEdit
+          ? `Edit Booking — ${booking?.guest_name}`
+          : isDuplicate
+            ? `Duplicate Booking — ${booking?.guest_name}`
+            : 'New Booking'
+      }
       subtitle="Fill in guest and stay details"
       width="clamp(320px, 50vw, 680px)"
       footer={
@@ -632,7 +651,15 @@ export default function BookingDrawer({ open, onClose, onSuccess, booking }: Pro
               <input
                 type="date"
                 className="form-control"
-                {...register('check_in', { required: 'Required' })}
+                min={isDuplicate ? nextDay(originalCheckIn) : undefined}
+                {...register('check_in', {
+                  required: 'Required',
+                  validate: (v) =>
+                    !isDuplicate ||
+                    !originalCheckIn ||
+                    v > originalCheckIn ||
+                    `Must be after the original check-in (${originalCheckIn})`,
+                })}
               />
             </Field>
           </div>

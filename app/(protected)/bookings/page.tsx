@@ -12,9 +12,10 @@ import FilterPanel from '@/components/ui/FiltersPanel';
 import { FilterSelect, FilterAmountRange, FilterDateRange } from '@/components/ui/FilterFields';
 import BookingDrawer from '@/components/bookings/BookingDrawer';
 import type { PaginationMeta } from '@/components/ui/Pagination';
-import { MdEdit, MdVisibility } from 'react-icons/md';
+import { MdContentCopy, MdEdit, MdVisibility } from 'react-icons/md';
 import { GetRooms } from '@/server/apis/rooms';
 import { GetBookings } from '@/server/apis/bookings';
+import { rangeStart, rangeEnd } from '@/utils/dateRange';
 import './page.scss';
 import moment from 'moment';
 // ── Types & helpers (same as before) ─────────────────────────────
@@ -103,6 +104,7 @@ export default function BookingsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filters, setFilters] = useState<BookingFilters>(DEFAULT_FILTERS);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+  const [drawerMode, setDrawerMode] = useState<'edit' | 'duplicate'>('edit');
   // ── Columns ───────────────────────────────────────────────────────
   const COLUMNS: ColumnDef<Booking, any>[] = useMemo(
     () => [
@@ -304,6 +306,7 @@ export default function BookingsPage() {
             </Link>
             <button
               onClick={() => {
+                setDrawerMode('edit');
                 setDrawerOpen(true);
                 setEditingBooking(i.row.original);
               }}
@@ -316,6 +319,23 @@ export default function BookingsPage() {
                 padding: 0,
               }}>
               <MdEdit size={17} />
+            </button>
+            <button
+              title="Duplicate"
+              onClick={() => {
+                setDrawerMode('duplicate');
+                setDrawerOpen(true);
+                setEditingBooking(i.row.original);
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: 'var(--text-muted)',
+                lineHeight: 1,
+                padding: 0,
+              }}>
+              <MdContentCopy size={16} />
             </button>
           </div>
         ),
@@ -346,13 +366,13 @@ export default function BookingsPage() {
       conditions.push({
         field: 'check_in',
         op: '>=',
-        value: format(filters.date_from, 'yyyy-MM-dd'),
+        value: rangeStart(filters.date_from),
       });
     if (filters.date_to)
       conditions.push({
         field: 'check_in',
         op: '<=',
-        value: format(filters.date_to, 'yyyy-MM-dd'),
+        value: rangeEnd(filters.date_to),
       });
     if (filters.amount_min)
       conditions.push({ field: 'amount', op: '>=', value: Number(filters.amount_min) });
@@ -394,7 +414,11 @@ export default function BookingsPage() {
           <button
             className="btn btn-sm f-12-600 px-3 py-2"
             style={{ background: 'var(--primary)', color: '#fff', borderRadius: 8 }}
-            onClick={() => setDrawerOpen(true)}>
+            onClick={() => {
+              setDrawerMode('edit');
+              setEditingBooking(null);
+              setDrawerOpen(true);
+            }}>
             + New Booking
           </button>
         </div>
@@ -529,6 +553,7 @@ export default function BookingsPage() {
       <BookingDrawer
         open={drawerOpen}
         booking={editingBooking}
+        mode={drawerMode}
         onClose={() => {
           setEditingBooking(null);
           setDrawerOpen(false);
